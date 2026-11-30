@@ -148,7 +148,10 @@ must stay the same across reloads. An action is `{"id", "title", "symbol",
 "kind": "perform" | "copy" | "paste" | "open" | "grantFolder", "text" | "url" | "folder",
 "style": "destructive", "shortcut": "cmd+shift+c", "confirmationMessage",
 "interactive"}`; destructive actions, and any action with a
-`confirmationMessage`, ask before they run. The first action runs on Return.
+`confirmationMessage`, ask before they run. The first action runs on Return,
+and the action Return runs is also what the item drags out of the launcher as: an `open` action's
+file or web link, or a `copy` or `paste` action's text. Right-clicking an item
+shows its actions in a menu.
 A `paste` action pastes its `text` into the app the launcher was opened over,
 as a `paste` command result does (below), without a round trip. When there is
 no such app, Prism leaves it out and Return runs the item's next action, and
