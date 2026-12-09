@@ -188,9 +188,9 @@ on a detail row a bar with a live reset countdown, and on the quota widget
 templates (`quotaRings`, `quotaNumbers`, `quotaBars`, `quotaRing`,
 `quotaNumber`) a ring or bar. A detail can carry a header (`title`,
 `subtitle`, `icon`, `updatedAt`), a `notice`, `markdown`, `sections` of rows
-(`label`, `value`, `style: "badge"`, `meter`, `date`), and the pinned
-`metadata` block. Dates are Unix seconds. An item with `"isLoading": true`
-shows a spinner.
+(`label`, `value`, `style: "badge"`, `meter`, `date`), and `metadata` rows,
+which Prism pins under the detail as a caption ("label value · …"). Dates
+are Unix seconds. An item with `"isLoading": true` shows a spinner.
 
 Some folders are protected by macOS, such as another app's library under
 `~/Library/Group Containers`. Declare each one the extension reads in the
