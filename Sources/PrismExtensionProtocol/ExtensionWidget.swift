@@ -761,15 +761,19 @@ public struct ExtensionChartsCard: Hashable, Codable, Sendable {
                   let firstTime = points.first?.time,
                   let lastTime = points.last?.time else { return points }
             let span = lastTime.timeIntervalSince(firstTime)
-            guard span > 0 else { return Array(points.suffix(limit)) }
+            // Far-apart timestamps can overflow to infinity: keep the latest
+            // points rather than bucketing by a span that has no size.
+            guard span.isFinite, span > 0 else { return Array(points.suffix(limit)) }
 
             // Each bucket emits at most 3 points: min, max, and one gap.
             let bucketCount = Swift.max(1, limit / 3)
             var buckets = Array(repeating: [Point](), count: bucketCount)
             for point in points {
                 guard let t = point.time else { continue }
-                let progress = (t.timeIntervalSince(firstTime) / span)
-                let index = Swift.min(bucketCount - 1, Swift.max(0, Int(progress * Double(bucketCount))))
+                let progress = t.timeIntervalSince(firstTime) / span
+                // `Int` traps on NaN or a value past its range: clamp first.
+                let scaled = progress.isFinite ? Swift.min(Swift.max(progress, 0), 1) * Double(bucketCount) : 0
+                let index = Swift.min(bucketCount - 1, Int(scaled))
                 buckets[index].append(point)
             }
             var result = [Point]()

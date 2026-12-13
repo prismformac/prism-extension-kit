@@ -201,6 +201,21 @@ struct ExtensionWidgetTests {
         let gapped = gappedCharts.items[0].points
         #expect(gapped.count <= ExtensionWidgetLimits.maximumChartPoints)
         #expect(gapped.contains { $0.value == nil })
+
+        // Timestamps so far apart their span overflows never trap the host.
+        var extremePoints: [ExtensionChartsCard.Point] = []
+        for idx in 0..<200 {
+            let seconds: Double = idx == 0 ? -1e308 : (idx == 199 ? 1e308 : Double(idx))
+            extremePoints.append(ExtensionChartsCard.Point(time: Date(timeIntervalSince1970: seconds), value: Double(idx)))
+        }
+        let extremeItem = ExtensionChartsCard.Item(id: "x", title: "X", points: extremePoints)
+        guard case let .charts(extremeCharts) = ExtensionWidgetContent.charts(
+            ExtensionChartsCard(items: [extremeItem])
+        ).normalized() else {
+            Issue.record("Expected charts")
+            return
+        }
+        #expect(extremeCharts.items[0].points.count <= ExtensionWidgetLimits.maximumChartPoints)
     }
 
     @Test("media playback actions never reuse an ID a card action holds")
