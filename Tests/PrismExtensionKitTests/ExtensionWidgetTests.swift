@@ -193,6 +193,9 @@ struct ExtensionWidgetTests {
         #expect(ExtensionWidgetInterval.parseSeconds("9s") == nil)
         #expect(ExtensionWidgetInterval.parseSeconds("0m") == nil)
         #expect(ExtensionWidgetInterval.parseSeconds("5x") == nil)
+        #expect(ExtensionWidgetInterval.parseSeconds("7d") == 604_800)
+        #expect(ExtensionWidgetInterval.parseSeconds("8d") == nil)
+        #expect(ExtensionWidgetInterval.parseSeconds("9000000000000000000d") == nil)
 
         let valid = ExtensionManifest(
             id: "octocat.dash", name: "Dash", version: "1.0.0", author: "octocat",

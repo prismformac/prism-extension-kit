@@ -206,7 +206,7 @@ track info, host-advancing playback progress via `position` + `observedAt` +
 `widget.action`). Manifest widget entries may declare `icon`, `defaultSpan`,
 widget-scoped `preferences` (inheriting and overriding extension preferences;
 set `"required": true` for setup gating), and a background refresh `interval`
-(`"10s"` or longer, e.g. `"5m"`, `"1h"`). Prism persists the last successful
+(`"10s"` to `"7d"`, e.g. `"5m"`, `"1h"`). Prism persists the last successful
 widget snapshot to disk so cards render immediately on relaunch.
 
 A detail can carry a header (`title`,

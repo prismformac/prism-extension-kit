@@ -319,11 +319,14 @@ public struct ExtensionPreference: Hashable, Codable, Sendable, Identifiable {
 }
 
 /// Parses and validates a widget's background refresh `interval` string,
-/// such as `"30s"`, `"5m"`, `"1h"`, or `"1d"`. Minimum is 10 seconds.
+/// such as `"30s"`, `"5m"`, `"1h"`, or `"1d"`. Minimum is 10 seconds,
+/// maximum 7 days.
 public enum ExtensionWidgetInterval {
     public static let minimumSeconds: TimeInterval = 10
+    public static let maximumSeconds: TimeInterval = 7 * 86_400
 
-    /// Returns the interval in seconds, or `nil` when malformed or below `minimumSeconds`.
+    /// Returns the interval in seconds, or `nil` when malformed or outside
+    /// `minimumSeconds`…`maximumSeconds`.
     public static func parseSeconds(_ raw: String) -> TimeInterval? {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         guard trimmed.count >= 2, let unit = trimmed.last else { return nil }
@@ -339,7 +342,7 @@ public enum ExtensionWidgetInterval {
         default: return nil
         }
         let seconds = TimeInterval(value) * multiplier
-        guard seconds.isFinite, seconds >= minimumSeconds else { return nil }
+        guard seconds.isFinite, seconds >= minimumSeconds, seconds <= maximumSeconds else { return nil }
         return seconds
     }
 }
