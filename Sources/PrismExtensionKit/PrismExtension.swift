@@ -42,6 +42,13 @@ public protocol PrismExtension: Sendable {
     /// their default switches. Prism asks when its settings pane opens.
     func preferenceItems(_ preference: String, context: PrismContext) async throws -> [ExtensionPreferenceItem]
 
+    /// `preferences.items` for an `orderedList` preference that `widget`
+    /// declares (`nil` for an extension preference). By default it answers
+    /// as `preferenceItems(_:context:)` does.
+    func preferenceItems(
+        _ preference: String, widget: String?, context: PrismContext
+    ) async throws -> [ExtensionPreferenceItem]
+
     /// The live status for a command declared with `"liveStatus": true`.
     /// Prism asks while the row is visible, again after every command, and
     /// every `statusRefreshInterval`. `nil` keeps the row's static subtitle.
@@ -91,6 +98,12 @@ public extension PrismExtension {
 
     func preferenceItems(_ preference: String, context: PrismContext) async throws -> [ExtensionPreferenceItem] {
         []
+    }
+
+    func preferenceItems(
+        _ preference: String, widget: String?, context: PrismContext
+    ) async throws -> [ExtensionPreferenceItem] {
+        try await preferenceItems(preference, context: context)
     }
 
     func widget(_ widget: String, context: PrismContext) async throws -> ExtensionWidgetContent {

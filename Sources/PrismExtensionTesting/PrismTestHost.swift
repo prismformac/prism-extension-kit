@@ -135,10 +135,14 @@ public actor PrismTestHost {
         .decode(ExtensionActionResult.self)
     }
 
-    /// `preferences.items` for an `orderedList` preference.
-    public func preferenceItems(_ preference: String) async throws -> [ExtensionPreferenceItem] {
-        try await request(ExtensionMethod.preferencesItems, ExtensionPreferenceItemsParams(preferenceID: preference))
-            .decode(ExtensionPreferenceItems.self).items
+    /// `preferences.items` for an `orderedList` preference; `widget` names
+    /// the widget that declares it.
+    public func preferenceItems(_ preference: String, widget: String? = nil) async throws -> [ExtensionPreferenceItem] {
+        try await request(
+            ExtensionMethod.preferencesItems,
+            ExtensionPreferenceItemsParams(preferenceID: preference, widgetID: widget)
+        )
+        .decode(ExtensionPreferenceItems.self).items
     }
 
     /// `widget.load`.

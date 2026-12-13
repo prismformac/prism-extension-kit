@@ -261,10 +261,16 @@ public struct ExtensionActionParams: Hashable, Codable, Sendable {
 }
 
 /// `preferences.items`: the entries of an `orderedList` preference.
+/// `widgetID` names the widget that declares it, `nil` for an extension
+/// preference.
 public struct ExtensionPreferenceItemsParams: Hashable, Codable, Sendable {
     public let preferenceID: String
+    public let widgetID: String?
 
-    public init(preferenceID: String) { self.preferenceID = preferenceID }
+    public init(preferenceID: String, widgetID: String? = nil) {
+        self.preferenceID = preferenceID
+        self.widgetID = widgetID
+    }
 }
 
 /// `list.changed` (extension → Prism): the data behind a list command

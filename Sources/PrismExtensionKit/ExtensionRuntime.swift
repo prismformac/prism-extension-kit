@@ -213,7 +213,9 @@ public actor ExtensionRuntime {
             }
             start(id) { runtime, context in
                 do {
-                    let items = try await runtime.extensionValue.preferenceItems(request.preferenceID, context: context)
+                    let items = try await runtime.extensionValue.preferenceItems(
+                        request.preferenceID, widget: request.widgetID, context: context
+                    )
                     await runtime.reply(id, encoding: ExtensionPreferenceItems(items: items))
                 } catch {
                     await runtime.reply(id, error: Self.message(for: error))

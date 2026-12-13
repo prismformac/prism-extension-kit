@@ -134,7 +134,7 @@ resource bundle beside the executable, where `Bundle.module` finds it.
 | Prism → extension | `list.load` `{commandID, query, filter}` | `{"items": [...], "filtering", "searchPlaceholder", "filters", "emptyMessage", "showsDetail", "fetchedAt", "error"}` |
 | Prism → extension | `detail.load` `{commandID, itemID}` | `{"markdown", "metadata": [{"label", "value"}]}` |
 | Prism → extension | `action.perform` `{commandID, itemID, actionID}` | a command result, plus `"reload": true` to reload the list |
-| Prism → extension | `preferences.items` `{preferenceID}` | `{"items": [{"id", "title", "icon", "badge", "isOn"}]}` for an `orderedList` preference |
+| Prism → extension | `preferences.items` `{preferenceID, widgetID?}` | `{"items": [{"id", "title", "icon", "badge", "isOn"}]}` for an `orderedList` preference |
 | Prism → extension | `cancel` `{id}`, `willTerminate` | none |
 | Extension → Prism | `status.update` `{session, status}` | none |
 | Extension → Prism | `state.write` `{requestID, key, value}` | none; only while that request is in flight, within 1 MB per extension |
@@ -280,7 +280,10 @@ group, in the order sections first appear, and puts the rest under
 `initialize` like the others. An `orderedList` value is the user's
 arrangement as strings, one per item, with a leading `-` for an item that is
 off (`["codex", "-grok"]`); items it does not mention keep their `isOn` from
-`preferences.items`.
+`preferences.items`. For an `orderedList` a widget declares, the request
+carries that widget's `widgetID` (the Kit's
+`preferenceItems(_:widget:context:)`, which answers as
+`preferenceItems(_:context:)` unless an extension implements it).
 
 An icon is `{"symbol", "tint", "image", "app"}`: an SF Symbol on a tinted
 tile; with `image`, a path inside the extension's folder to an SVG, PDF, or
