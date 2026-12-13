@@ -182,6 +182,25 @@ struct ExtensionWidgetTests {
         let timedValues = normCharts.items[1].points.compactMap(\.value)
         #expect(timedValues.contains(999.0) && timedValues.contains(-50.0))
         #expect(normCharts.items[1].referenceLine == nil)
+
+        // A gap survives downsampling even where its bucket also holds a
+        // distinct min and max, so the line still breaks over missing data.
+        var gappedPoints: [ExtensionChartsCard.Point] = []
+        for idx in 0..<300 {
+            let time = base.addingTimeInterval(Double(idx * 60))
+            let value: Double? = idx == 2 ? nil : Double(idx % 7)
+            gappedPoints.append(ExtensionChartsCard.Point(time: time, value: value))
+        }
+        let gappedItem = ExtensionChartsCard.Item(id: "g", title: "G", points: gappedPoints)
+        guard case let .charts(gappedCharts) = ExtensionWidgetContent.charts(
+            ExtensionChartsCard(items: [gappedItem])
+        ).normalized() else {
+            Issue.record("Expected charts")
+            return
+        }
+        let gapped = gappedCharts.items[0].points
+        #expect(gapped.count <= ExtensionWidgetLimits.maximumChartPoints)
+        #expect(gapped.contains { $0.value == nil })
     }
 
     @Test("media playback actions never reuse an ID a card action holds")

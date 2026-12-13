@@ -754,7 +754,8 @@ public struct ExtensionChartsCard: Hashable, Codable, Sendable {
         }
 
         /// Thins timed series past `limit` into time buckets keeping each
-        /// bucket's min and max readings (and gap markers) in chronological order.
+        /// bucket's min and max readings and its first gap marker, in
+        /// chronological order, so a line still breaks where data is missing.
         private static func downsampleTimed(_ points: [Point], limit: Int) -> [Point] {
             guard points.count > limit, limit >= 2,
                   let firstTime = points.first?.time,
@@ -762,8 +763,8 @@ public struct ExtensionChartsCard: Hashable, Codable, Sendable {
             let span = lastTime.timeIntervalSince(firstTime)
             guard span > 0 else { return Array(points.suffix(limit)) }
 
-            // Each bucket emits at most 2 points (min & max) or 1 gap.
-            let bucketCount = Swift.max(1, limit / 2)
+            // Each bucket emits at most 3 points: min, max, and one gap.
+            let bucketCount = Swift.max(1, limit / 3)
             var buckets = Array(repeating: [Point](), count: bucketCount)
             for point in points {
                 guard let t = point.time else { continue }
@@ -784,7 +785,7 @@ public struct ExtensionChartsCard: Hashable, Codable, Sendable {
                 let gap = bucket.first { $0.value == nil }
                 var chosen: [Point] = [minEntry.0]
                 if maxEntry.0 != minEntry.0 { chosen.append(maxEntry.0) }
-                if let gap, chosen.count < 2 { chosen.append(gap) }
+                if let gap { chosen.append(gap) }
                 chosen.sort { ($0.time ?? .distantPast) < ($1.time ?? .distantPast) }
                 result.append(contentsOf: chosen)
             }
