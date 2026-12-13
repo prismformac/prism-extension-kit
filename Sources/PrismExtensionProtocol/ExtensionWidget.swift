@@ -1056,14 +1056,23 @@ public struct ExtensionMediaCard: Hashable, Codable, Sendable {
         if !actions.isEmpty { try container.encode(actions, forKey: .actions) }
     }
 
+    /// Playback actions run from a shortcut, so they cannot be submenus,
+    /// and each keeps an ID no card action (or submenu entry) already uses:
+    /// a repeated one is dropped, keeping the card's.
     public func normalized() -> Self {
-        Self(
+        let kept = ExtensionAction.normalizedList(actions, limit: ExtensionWidgetLimits.maximumActions)
+        var used = Set(kept.flatMap { [$0.id] + $0.actions.map(\.id) })
+        func playback(_ action: ExtensionAction?) -> ExtensionAction? {
+            guard let action, !action.isSubmenu, used.insert(action.id).inserted else { return nil }
+            return action
+        }
+        return Self(
             media: media,
-            togglePlaybackAction: togglePlaybackAction,
-            nextAction: nextAction,
-            previousAction: previousAction,
+            togglePlaybackAction: playback(togglePlaybackAction),
+            nextAction: playback(nextAction),
+            previousAction: playback(previousAction),
             emptyState: emptyState,
-            actions: ExtensionAction.normalizedList(actions, limit: ExtensionWidgetLimits.maximumActions)
+            actions: kept
         )
     }
 }

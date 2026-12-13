@@ -184,6 +184,21 @@ struct ExtensionWidgetTests {
         #expect(normCharts.items[1].referenceLine == nil)
     }
 
+    @Test("media playback actions never reuse an ID a card action holds")
+    func mediaPlaybackActionIDs() {
+        let open = ExtensionAction(id: "play", title: "Open", kind: .open(url: URL(string: "https://example.com")!))
+        let toggle = ExtensionAction(id: "play", title: "Play/Pause", kind: .perform)
+        let next = ExtensionAction(id: "next", title: "Next", kind: .perform)
+        let previous = ExtensionAction(id: "next", title: "Previous", kind: .perform)
+        let card = ExtensionMediaCard(
+            togglePlaybackAction: toggle, nextAction: next, previousAction: previous, actions: [open]
+        ).normalized()
+        #expect(card.actions.map(\.id) == ["play"])
+        #expect(card.togglePlaybackAction == nil)
+        #expect(card.nextAction?.title == "Next")
+        #expect(card.previousAction == nil)
+    }
+
     @Test("manifest validates widget intervals, spans, required preferences, and widget localization keys")
     func manifestValidation() throws {
         #expect(ExtensionWidgetInterval.parseSeconds("10s") == 10)
