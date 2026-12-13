@@ -142,9 +142,28 @@ public actor PrismTestHost {
     }
 
     /// `widget.load`.
-    public func widget(_ widget: String) async throws -> ExtensionWidgetContent {
-        try await request(ExtensionMethod.widgetLoad, ExtensionWidgetParams(widgetID: widget))
-            .decode(ExtensionWidgetContent.self)
+    public func widget(
+        _ widget: String, preferences: [String: ExtensionValue]? = nil
+    ) async throws -> ExtensionWidgetContent {
+        try await request(
+            ExtensionMethod.widgetLoad,
+            ExtensionWidgetParams(widgetID: widget, preferences: preferences)
+        )
+        .decode(ExtensionWidgetContent.self)
+    }
+
+    /// `widget.action`.
+    public func performWidgetAction(
+        _ action: String,
+        item: String? = nil,
+        in widget: String,
+        preferences: [String: ExtensionValue]? = nil
+    ) async throws -> ExtensionActionResult {
+        try await request(
+            ExtensionMethod.widgetAction,
+            ExtensionWidgetActionParams(widgetID: widget, itemID: item, actionID: action, preferences: preferences)
+        )
+        .decode(ExtensionActionResult.self)
     }
 
     /// The live status a row of `command` shows right now: subscribes, takes

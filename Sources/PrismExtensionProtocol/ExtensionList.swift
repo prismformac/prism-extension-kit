@@ -444,6 +444,11 @@ public struct ExtensionAction: Hashable, Codable, Sendable, Identifiable {
         /// Asks the user to choose one of the manifest's `folders` in an open
         /// panel (`"folder": "<id>"`). When they do, Prism reloads the list.
         case grantFolder(id: String)
+        /// Opens one of the extension's `list` commands or runs a `no-view`
+        /// command (`"commandID": "<id>"`).
+        case command(id: String)
+        /// Opens this extension's settings pane in Prism Settings.
+        case openSettings
     }
 
     public enum Style: String, Hashable, Codable, Sendable {
@@ -516,11 +521,11 @@ public struct ExtensionAction: Hashable, Codable, Sendable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, symbol, kind, text, url, folder, style, shortcut, confirmationMessage, interactive, actions
+        case id, title, symbol, kind, text, url, folder, commandID, style, shortcut, confirmationMessage, interactive, actions
     }
 
     private enum KindName: String, Codable {
-        case perform, copy, paste, open, grantFolder
+        case perform, copy, paste, open, grantFolder, command, openSettings
     }
 
     public init(from decoder: any Decoder) throws {
@@ -545,6 +550,16 @@ public struct ExtensionAction: Hashable, Codable, Sendable, Identifiable {
             kind = .open(url: url)
         case .grantFolder:
             kind = .grantFolder(id: try container.decode(String.self, forKey: .folder))
+        case .command:
+            let commandID = try container.decode(String.self, forKey: .commandID)
+            guard !commandID.isEmpty else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .commandID, in: container, debugDescription: "commandID cannot be empty."
+                )
+            }
+            kind = .command(id: commandID)
+        case .openSettings:
+            kind = .openSettings
         }
         style = try container.decodeIfPresent(Style.self, forKey: .style) ?? .regular
         // An unusable shortcut is dropped rather than failing the whole list.
@@ -583,6 +598,11 @@ public struct ExtensionAction: Hashable, Codable, Sendable, Identifiable {
         case let .grantFolder(id):
             try container.encode(KindName.grantFolder, forKey: .kind)
             try container.encode(id, forKey: .folder)
+        case let .command(id):
+            try container.encode(KindName.command, forKey: .kind)
+            try container.encode(id, forKey: .commandID)
+        case .openSettings:
+            try container.encode(KindName.openSettings, forKey: .kind)
         }
         try container.encode(style, forKey: .style)
         try container.encodeIfPresent(shortcut?.description, forKey: .shortcut)
@@ -592,13 +612,39 @@ public struct ExtensionAction: Hashable, Codable, Sendable, Identifiable {
     }
 }
 
-private extension KeyedDecodingContainer {
+extension KeyedDecodingContainer {
     /// The actions this Prism can read, out of how many were offered; the
     /// others are dropped, so one action from a newer Kit never costs the
-    /// user the whole list.
+    /// user the whole list or widget.
     func decodeActions(forKey key: Key) throws -> (readable: [ExtensionAction], offered: Int) {
         let offered = try decodeIfPresent([Readable<ExtensionAction>].self, forKey: key) ?? []
         return (offered.compactMap(\.value), offered.count)
+    }
+}
+
+extension ExtensionAction {
+    /// Deduplicates action IDs (submenus included), caps at `maximumActions`,
+    /// keeps submenus one level deep, and drops empty submenus.
+    static func normalizedList(_ actions: [ExtensionAction], limit: Int = ExtensionListItem.maximumActions) -> [ExtensionAction] {
+        var seen = Set<String>()
+        var kept = [ExtensionAction]()
+        for action in actions where kept.count < limit && seen.insert(action.id).inserted {
+            guard action.isSubmenu else {
+                kept.append(action)
+                continue
+            }
+            var children = [ExtensionAction]()
+            for child in action.actions where children.count < limit && !child.isSubmenu
+                && seen.insert(child.id).inserted {
+                children.append(child)
+            }
+            if children.isEmpty {
+                seen.remove(action.id)
+            } else {
+                kept.append(action.with(actions: children))
+            }
+        }
+        return kept
     }
 }
 

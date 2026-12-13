@@ -69,10 +69,32 @@ public struct ExtensionManifestLocalization: Hashable, Codable, Sendable {
     public struct Widget: Hashable, Codable, Sendable {
         public var title: String?
         public var subtitle: String?
+        public var preferences: [String: Preference]
 
-        public init(title: String? = nil, subtitle: String? = nil) {
+        public init(title: String? = nil, subtitle: String? = nil, preferences: [String: Preference] = [:]) {
             self.title = title
             self.subtitle = subtitle
+            self.preferences = preferences
+        }
+
+        private enum CodingKeys: String, CodingKey { case title, subtitle, preferences }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            title = try? container.decodeIfPresent(String.self, forKey: .title)
+            subtitle = try? container.decodeIfPresent(String.self, forKey: .subtitle)
+            if let entries = try? container.decodeIfPresent([String: LenientValue<Preference>].self, forKey: .preferences) {
+                preferences = entries.compactMapValues(\.value)
+            } else {
+                preferences = [:]
+            }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encodeIfPresent(title, forKey: .title)
+            try container.encodeIfPresent(subtitle, forKey: .subtitle)
+            if !preferences.isEmpty { try container.encode(preferences, forKey: .preferences) }
         }
     }
 
@@ -172,6 +194,10 @@ public struct ExtensionManifestLocalization: Hashable, Codable, Sendable {
         for (id, widget) in widgets.sorted(by: { $0.key < $1.key }) {
             if let title = widget.title { fields.append(("widgets.\(id).title", title)) }
             if let subtitle = widget.subtitle { fields.append(("widgets.\(id).subtitle", subtitle)) }
+            for (prefID, preference) in widget.preferences.sorted(by: { $0.key < $1.key }) {
+                if let title = preference.title { fields.append(("widgets.\(id).preferences.\(prefID).title", title)) }
+                if let caption = preference.caption { fields.append(("widgets.\(id).preferences.\(prefID).caption", caption)) }
+            }
         }
         for (id, folder) in folders.sorted(by: { $0.key < $1.key }) {
             if let reason = folder.reason { fields.append(("folders.\(id).reason", reason)) }
@@ -242,6 +268,14 @@ public struct ExtensionDisplayText: Hashable, Sendable {
         Self.pick(entry?.widgets[widget.id]?.subtitle, widget.subtitle)
     }
 
+    public func title(of preference: ExtensionPreference, in widget: ExtensionWidget) -> String {
+        Self.pick(entry?.widgets[widget.id]?.preferences[preference.id]?.title, title(of: preference))
+    }
+
+    public func caption(of preference: ExtensionPreference, in widget: ExtensionWidget) -> String? {
+        Self.pick(entry?.widgets[widget.id]?.preferences[preference.id]?.caption, caption(of: preference))
+    }
+
     public func reason(of folder: ExtensionFolderGrant) -> String {
         Self.pick(entry?.folders[folder.id]?.reason, folder.reason)
     }
@@ -285,6 +319,13 @@ public extension ExtensionManifest {
             check(entry.preferences.keys, preferenceIDs, "preferences")
             check(entry.sections.keys, sectionNames, "sections")
             check(entry.widgets.keys, widgetIDs, "widgets")
+            for (widgetID, localizedWidget) in entry.widgets.sorted(by: { $0.key < $1.key }) {
+                guard let manifestWidget = widget(id: widgetID) else { continue }
+                let knownPrefs = Set(manifestWidget.preferences.map(\.id))
+                for prefID in localizedWidget.preferences.keys.sorted() where !knownPrefs.contains(prefID) {
+                    problems.append("localizations.\(language).widgets.\(widgetID).preferences.\(prefID) names no preference on widget \(widgetID)")
+                }
+            }
             check(entry.folders.keys, folderIDs, "folders")
         }
         return problems

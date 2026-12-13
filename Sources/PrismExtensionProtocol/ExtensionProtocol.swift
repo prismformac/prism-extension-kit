@@ -122,6 +122,7 @@ public enum ExtensionMethod {
     public static let detailLoad = "detail.load"
     public static let actionPerform = "action.perform"
     public static let widgetLoad = "widget.load"
+    public static let widgetAction = "widget.action"
     public static let preferencesItems = "preferences.items"
     public static let preferencesUpdate = "preferences.update"
     public static let statusSubscribe = "status.subscribe"
@@ -286,8 +287,36 @@ public struct ExtensionWidgetChangedParams: Hashable, Codable, Sendable {
 
 public struct ExtensionWidgetParams: Hashable, Codable, Sendable {
     public let widgetID: String
+    /// Merged preferences for this widget (extension preferences overlaid by
+    /// widget-scoped preferences). Omitted when the widget declares none.
+    public let preferences: [String: ExtensionValue]?
 
-    public init(widgetID: String) { self.widgetID = widgetID }
+    public init(widgetID: String, preferences: [String: ExtensionValue]? = nil) {
+        self.widgetID = widgetID
+        self.preferences = preferences
+    }
+}
+
+/// `widget.action`: one of a widget card's or widget item's `perform` actions.
+public struct ExtensionWidgetActionParams: Hashable, Codable, Sendable {
+    public let widgetID: String
+    /// The item ID when an item action ran, or `nil` for a card action.
+    public let itemID: String?
+    public let actionID: String
+    /// Merged widget preferences, when the widget declares its own.
+    public let preferences: [String: ExtensionValue]?
+
+    public init(
+        widgetID: String,
+        itemID: String? = nil,
+        actionID: String,
+        preferences: [String: ExtensionValue]? = nil
+    ) {
+        self.widgetID = widgetID
+        self.itemID = itemID
+        self.actionID = actionID
+        self.preferences = preferences
+    }
 }
 
 public struct ExtensionStatusSubscribeParams: Hashable, Codable, Sendable {

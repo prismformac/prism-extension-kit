@@ -50,6 +50,13 @@ public protocol PrismExtension: Sendable {
     /// `widget.load`: content for one of the manifest's widgets.
     func widget(_ widget: String, context: PrismContext) async throws -> ExtensionWidgetContent
 
+    /// `widget.action`: one of a widget card's or widget item's `perform`
+    /// actions. Return `ExtensionActionResult(..., reload: true)` when the
+    /// widget's data changed.
+    func performWidgetAction(
+        action: String, item: String?, widget: String, context: PrismContext
+    ) async throws -> ExtensionActionResult
+
     /// How often a visible live row is refreshed. `nil` refreshes it only
     /// after commands, which suits state the extension itself changes.
     var statusRefreshInterval: Duration? { get }
@@ -88,6 +95,12 @@ public extension PrismExtension {
 
     func widget(_ widget: String, context: PrismContext) async throws -> ExtensionWidgetContent {
         throw PrismExtensionError("Unknown widget “\(widget)”.")
+    }
+
+    func performWidgetAction(
+        action: String, item: String?, widget: String, context: PrismContext
+    ) async throws -> ExtensionActionResult {
+        throw PrismExtensionError("Unknown widget action “\(action)”.")
     }
 
     var statusRefreshInterval: Duration? { nil }

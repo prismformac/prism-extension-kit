@@ -268,6 +268,9 @@ public struct ExtensionPreference: Hashable, Codable, Sendable, Identifiable {
     /// in the order the group first appears; those without one go under
     /// "Options".
     public let section: String?
+    /// When `true`, widgets that depend on this preference stay in a setup
+    /// state until the user supplies a value.
+    public let required: Bool
 
     public init(
         id: String,
@@ -275,7 +278,8 @@ public struct ExtensionPreference: Hashable, Codable, Sendable, Identifiable {
         title: String,
         caption: String? = nil,
         defaultValue: ExtensionValue? = nil,
-        section: String? = nil
+        section: String? = nil,
+        required: Bool = false
     ) {
         self.id = id
         self.type = type
@@ -283,33 +287,126 @@ public struct ExtensionPreference: Hashable, Codable, Sendable, Identifiable {
         self.caption = caption
         self.defaultValue = defaultValue
         self.section = section
+        self.required = required
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, type, title, caption, section
+        case id, type, title, caption, section, required
         case defaultValue = "default"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        type = try container.decode(ExtensionPreferenceType.self, forKey: .type)
+        title = try container.decode(String.self, forKey: .title)
+        caption = try container.decodeIfPresent(String.self, forKey: .caption)
+        defaultValue = try container.decodeIfPresent(ExtensionValue.self, forKey: .defaultValue)
+        section = try container.decodeIfPresent(String.self, forKey: .section)
+        required = try container.decodeIfPresent(Bool.self, forKey: .required) ?? false
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(type, forKey: .type)
+        try container.encode(title, forKey: .title)
+        try container.encodeIfPresent(caption, forKey: .caption)
+        try container.encodeIfPresent(defaultValue, forKey: .defaultValue)
+        try container.encodeIfPresent(section, forKey: .section)
+        if required { try container.encode(true, forKey: .required) }
+    }
+}
+
+/// Parses and validates a widget's background refresh `interval` string,
+/// such as `"30s"`, `"5m"`, `"1h"`, or `"1d"`. Minimum is 10 seconds.
+public enum ExtensionWidgetInterval {
+    public static let minimumSeconds: TimeInterval = 10
+
+    /// Returns the interval in seconds, or `nil` when malformed or below `minimumSeconds`.
+    public static func parseSeconds(_ raw: String) -> TimeInterval? {
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        guard trimmed.count >= 2, let unit = trimmed.last else { return nil }
+        let digits = trimmed.dropLast()
+        guard digits.allSatisfy({ $0.isASCII && $0.isNumber }),
+              let value = Int(digits), value > 0 else { return nil }
+        let multiplier: TimeInterval
+        switch unit {
+        case "s": multiplier = 1
+        case "m": multiplier = 60
+        case "h": multiplier = 3_600
+        case "d": multiplier = 86_400
+        default: return nil
+        }
+        let seconds = TimeInterval(value) * multiplier
+        guard seconds.isFinite, seconds >= minimumSeconds else { return nil }
+        return seconds
     }
 }
 
 public enum ExtensionWidgetTemplate: String, Hashable, Codable, Sendable, CaseIterable {
     /// A small on/off card; clicking runs the content's toggle command.
     case toggleCard
-    /// Quota cards: two items as rings, numbers, or labelled bars, or the
-    /// first item alone as a ring or a number. Content is `ExtensionQuotaCard`.
+    /// Legacy quota cards: two items as rings, numbers, or labelled bars, or
+    /// the first item alone as a ring or a number. Content is `ExtensionQuotaCard`.
     case quotaRings
     case quotaNumbers
     case quotaBars
     case quotaRing
     case quotaNumber
+    /// A single status line with optional supporting text and corner icon.
+    case status
+    /// Values from 0...1 drawn as rings, dials, or horizontal bars.
+    case gauges
+    /// Key numerical metrics with optional progress rings and stale indicators.
+    case stats
+    /// Up to 12 items laid out as side-by-side tiles or compact rows.
+    case list
+    /// Small sparkline charts with fixed ranges, timed points, gaps, and reference lines.
+    case charts
+    /// A countdown or stopwatch ticked natively by Prism.
+    case timer
+    /// A Now Playing card with host-driven progress and playback controls.
+    case media
 
-    public var isQuota: Bool { self != .toggleCard }
+    /// Valid column spans on Prism's 7-column widget strip.
+    public static let validSpans: [Int] = [1, 2, 3, 4, 7]
 
-    /// How many items the card shows.
+    public var isQuota: Bool {
+        switch self {
+        case .quotaRings, .quotaNumbers, .quotaBars, .quotaRing, .quotaNumber: true
+        case .toggleCard, .status, .gauges, .stats, .list, .charts, .timer, .media: false
+        }
+    }
+
+    /// How many items a legacy quota card shows.
     public var quotaCapacity: Int {
         switch self {
         case .quotaRing, .quotaNumber: 1
-        case .toggleCard: 0
         case .quotaRings, .quotaNumbers, .quotaBars: 2
+        case .toggleCard, .status, .gauges, .stats, .list, .charts, .timer, .media: 0
+        }
+    }
+
+    /// The default column span (out of 7) when the user hasn't resized the widget.
+    public var defaultSpan: Int {
+        switch self {
+        case .toggleCard, .quotaRing, .quotaNumber: 1
+        case .quotaRings, .quotaNumbers, .status, .timer: 2
+        case .quotaBars, .gauges, .stats, .list, .charts, .media: 3
+        }
+    }
+
+    /// Column spans this template can render at. Legacy templates stay fixed at
+    /// their declared width; general templates adapt to user-chosen widths.
+    public var supportedSpans: [Int] {
+        switch self {
+        case .toggleCard, .quotaRing, .quotaNumber, .quotaRings, .quotaNumbers, .quotaBars:
+            [defaultSpan]
+        case .status, .gauges, .stats, .list, .charts, .timer:
+            [1, 2, 3, 4, 7]
+        case .media:
+            [2, 3, 4, 7]
         }
     }
 }
@@ -320,12 +417,78 @@ public struct ExtensionWidget: Hashable, Codable, Sendable, Identifiable {
     /// One line for the Widgets settings rows.
     public let subtitle: String?
     public let template: ExtensionWidgetTemplate
+    /// Optional widget-specific icon; falls back to the manifest icon.
+    public let icon: ExtensionIcon?
+    /// Background refresh interval while hidden (e.g. `"5m"`, `"1h"`). Minimum `"10s"`.
+    public let interval: String?
+    /// Widget-scoped preferences that inherit and may override extension preferences.
+    public let preferences: [ExtensionPreference]
+    /// Preferred default column span (1, 2, 3, 4, or 7). Falls back to `template.defaultSpan`.
+    public let defaultSpan: Int?
 
-    public init(id: String, title: String, subtitle: String? = nil, template: ExtensionWidgetTemplate) {
+    public init(
+        id: String,
+        title: String,
+        subtitle: String? = nil,
+        template: ExtensionWidgetTemplate,
+        icon: ExtensionIcon? = nil,
+        interval: String? = nil,
+        preferences: [ExtensionPreference] = [],
+        defaultSpan: Int? = nil
+    ) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
         self.template = template
+        self.icon = icon
+        self.interval = interval
+        self.preferences = preferences
+        self.defaultSpan = defaultSpan
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, subtitle, template, icon, interval, preferences, defaultSpan
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        subtitle = try container.decodeIfPresent(String.self, forKey: .subtitle)
+        template = try container.decode(ExtensionWidgetTemplate.self, forKey: .template)
+        icon = try container.decodeIfPresent(ExtensionIcon.self, forKey: .icon)
+        interval = try container.decodeIfPresent(String.self, forKey: .interval)
+        preferences = try container.decodeIfPresent([ExtensionPreference].self, forKey: .preferences) ?? []
+        defaultSpan = try container.decodeIfPresent(Int.self, forKey: .defaultSpan)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(title, forKey: .title)
+        try container.encodeIfPresent(subtitle, forKey: .subtitle)
+        try container.encode(template, forKey: .template)
+        try container.encodeIfPresent(icon, forKey: .icon)
+        try container.encodeIfPresent(interval, forKey: .interval)
+        if !preferences.isEmpty { try container.encode(preferences, forKey: .preferences) }
+        try container.encodeIfPresent(defaultSpan, forKey: .defaultSpan)
+    }
+
+    /// Validated default span, falling back to the template default.
+    public var resolvedDefaultSpan: Int {
+        if let defaultSpan, template.supportedSpans.contains(defaultSpan) {
+            return defaultSpan
+        }
+        return template.defaultSpan
+    }
+
+    /// Background refresh interval in seconds, when validly declared.
+    public var refreshIntervalSeconds: TimeInterval? {
+        interval.flatMap(ExtensionWidgetInterval.parseSeconds)
+    }
+
+    public func preference(id: String) -> ExtensionPreference? {
+        preferences.first { $0.id == id }
     }
 }
 
@@ -604,6 +767,9 @@ public enum ExtensionManifestError: Error, Equatable, Sendable {
     /// `interactive` on a command that is not `no-view`.
     case invalidInteractiveCommand(command: String)
     case invalidPreferenceDefault(id: String, type: ExtensionPreferenceType)
+    case invalidWidgetInterval(widget: String, value: String)
+    case invalidWidgetSpan(widget: String, span: Int)
+    case invalidWidgetPreferenceDefault(widget: String, id: String, type: ExtensionPreferenceType)
 }
 
 public extension ExtensionManifest {
@@ -651,14 +817,36 @@ public extension ExtensionManifest {
             }
         }
         for preference in preferences {
-            guard let value = preference.defaultValue else { continue }
-            let matches = switch (preference.type, value) {
-            case (.bool, .bool), (.text, .string), (.secret, .string), (.orderedList, .strings): true
-            default: false
-            }
-            guard matches else {
+            guard Self.preferenceDefaultMatches(preference) else {
                 throw ExtensionManifestError.invalidPreferenceDefault(id: preference.id, type: preference.type)
             }
+        }
+        for widget in widgets {
+            if widget.title.trimmingCharacters(in: .whitespaces).isEmpty {
+                throw ExtensionManifestError.emptyField("widgets.\(widget.id).title")
+            }
+            if let interval = widget.interval, ExtensionWidgetInterval.parseSeconds(interval) == nil {
+                throw ExtensionManifestError.invalidWidgetInterval(widget: widget.id, value: interval)
+            }
+            if let span = widget.defaultSpan, !widget.template.supportedSpans.contains(span) {
+                throw ExtensionManifestError.invalidWidgetSpan(widget: widget.id, span: span)
+            }
+            try Self.validateItemIDs(widget.preferences.map(\.id), kind: "widget preference")
+            for preference in widget.preferences {
+                guard Self.preferenceDefaultMatches(preference) else {
+                    throw ExtensionManifestError.invalidWidgetPreferenceDefault(
+                        widget: widget.id, id: preference.id, type: preference.type
+                    )
+                }
+            }
+        }
+    }
+
+    private static func preferenceDefaultMatches(_ preference: ExtensionPreference) -> Bool {
+        guard let value = preference.defaultValue else { return true }
+        return switch (preference.type, value) {
+        case (.bool, .bool), (.text, .string), (.secret, .string), (.orderedList, .strings): true
+        default: false
         }
     }
 

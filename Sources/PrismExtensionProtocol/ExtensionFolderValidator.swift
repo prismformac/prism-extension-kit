@@ -125,6 +125,12 @@ public enum ExtensionFolderValidator {
             "Command “\(command)” sets interactive, which only a no-view command can be."
         case let .invalidPreferenceDefault(id, type):
             "The default of preference “\(id)” is not a \(type.defaultDescription)."
+        case let .invalidWidgetInterval(widget, value):
+            "Widget “\(widget)” has an invalid interval “\(value)”. Use s, m, h, or d, at least 10s (such as 5m or 1h)."
+        case let .invalidWidgetSpan(widget, span):
+            "Widget “\(widget)” declares an unsupported defaultSpan \(span)."
+        case let .invalidWidgetPreferenceDefault(widget, id, type):
+            "The default of preference “\(id)” on widget “\(widget)” is not a \(type.defaultDescription)."
         }
     }
 }

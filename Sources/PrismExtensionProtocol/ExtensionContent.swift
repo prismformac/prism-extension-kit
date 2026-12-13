@@ -271,44 +271,6 @@ public struct ExtensionQuotaItem: Hashable, Codable, Sendable, Identifiable {
     }
 }
 
-/// `widget.load` result, one case per template. Wire form: the template's
-/// fields plus `"template": "<name>"`.
-public enum ExtensionWidgetContent: Hashable, Codable, Sendable {
-    case toggleCard(ExtensionToggleCard)
-    /// One of the quota templates.
-    case quota(ExtensionWidgetTemplate, ExtensionQuotaCard)
-
-    public var template: ExtensionWidgetTemplate {
-        switch self {
-        case .toggleCard: .toggleCard
-        case let .quota(template, _): template
-        }
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case template
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let template = try container.decode(ExtensionWidgetTemplate.self, forKey: .template)
-        if template.isQuota {
-            self = .quota(template, try ExtensionQuotaCard(from: decoder))
-        } else {
-            self = .toggleCard(try ExtensionToggleCard(from: decoder))
-        }
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(template, forKey: .template)
-        switch self {
-        case let .toggleCard(card): try card.encode(to: encoder)
-        case let .quota(_, card): try card.encode(to: encoder)
-        }
-    }
-}
-
 /// Serializes protocol values the way the stdio transport will. In-process
 /// extensions skip the transport; Debug builds and tests round-trip their
 /// values through this to keep them representable on the wire.

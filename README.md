@@ -129,7 +129,8 @@ resource bundle beside the executable, where `Bundle.module` finds it.
 | Prism → extension | `command.run` `{commandID}` | `{"kind": "completed" \| "keepOpen" \| "failed", "message", "restoreFocus", "hud", "paste", "copy", "concealed"}` |
 | Prism → extension | `status.subscribe` `{commandID, session}` | `{}`, then `status.update` notifications |
 | Prism → extension | `status.unsubscribe` `{session}` | none |
-| Prism → extension | `widget.load` `{widgetID}` | the template's fields plus `"template"` |
+| Prism → extension | `widget.load` `{widgetID, preferences?}` | the template's fields plus `"template"` |
+| Prism → extension | `widget.action` `{widgetID, itemID?, actionID, preferences?}` | a command result, plus `"reload": true` to reload the widget |
 | Prism → extension | `list.load` `{commandID, query, filter}` | `{"items": [...], "filtering", "searchPlaceholder", "filters", "emptyMessage", "showsDetail", "fetchedAt", "error"}` |
 | Prism → extension | `detail.load` `{commandID, itemID}` | `{"markdown", "metadata": [{"label", "value"}]}` |
 | Prism → extension | `action.perform` `{commandID, itemID, actionID}` | a command result, plus `"reload": true` to reload the list |
@@ -186,7 +187,29 @@ Gauges use a meter, `{"fraction": 0...1, "tone": "normal" | "warning" |
 "critical", "resetsAt": <unix seconds>}`: on a list accessory it draws a ring,
 on a detail row a bar with a live reset countdown, and on the quota widget
 templates (`quotaRings`, `quotaNumbers`, `quotaBars`, `quotaRing`,
-`quotaNumber`) a ring or bar. A detail can carry a header (`title`,
+`quotaNumber`) a ring or bar.
+
+General-purpose widget templates adapt to the column span the user chooses
+(1, 2, 3, 4, or 7 columns on Prism's 7-column strip; `media` spans 2–7):
+`status` (title, subtitle/live `updatedAt`, tint, `isStale`), `gauges`
+(`variant`: `"ring" | "dial" | "bar"`, up to 12 items with `fraction`, `value`,
+`resetsAt`, `isStale`), `stats` (up to 12 figures with optional concentric
+rings and `isStale`), `list` (`layout`: `"tiles" | "rows"`, up to 12 items with
+tinted `subtitle` and `accessories`), `charts` (up to 12 sparklines with evenly
+spaced or timed `points`, `null` line-breaking gaps, `min`/`max`, and
+`referenceLine`), `timer` (`endsAt` countdown or `startedAt` stopwatch with
+`duration` bar and `pausedAt`, ticked natively by Prism), and `media` (artwork,
+track info, host-advancing playback progress via `position` + `observedAt` +
+`isPlaying`, and playback actions). Each template (except `status` and legacy
+`toggleCard`) accepts `emptyState` and card/item `actions` (supporting `open`,
+`copy`, `paste`, `command`, `openSettings`, `grantFolder`, and `perform` via
+`widget.action`). Manifest widget entries may declare `icon`, `defaultSpan`,
+widget-scoped `preferences` (inheriting and overriding extension preferences;
+set `"required": true` for setup gating), and a background refresh `interval`
+(`"10s"` or longer, e.g. `"5m"`, `"1h"`). Prism persists the last successful
+widget snapshot to disk so cards render immediately on relaunch.
+
+A detail can carry a header (`title`,
 `subtitle`, `icon`, `updatedAt`), a `notice`, `markdown`, `sections` of rows
 (`label`, `value`, `style: "badge"`, `meter`, `date`), and the pinned
 `metadata` block. Dates are Unix seconds. An item with `"isLoading": true`

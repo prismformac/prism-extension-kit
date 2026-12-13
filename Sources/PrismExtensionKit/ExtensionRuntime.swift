@@ -223,13 +223,29 @@ public actor ExtensionRuntime {
             guard let widget = try? params.decode(ExtensionWidgetParams.self) else {
                 return reply(id, error: "Invalid widget.load parameters.")
             }
-            start(id) { runtime, context in
+            start(id, preferencesOverride: widget.preferences) { runtime, context in
                 do {
                     let content = try await runtime.extensionValue.widget(widget.widgetID, context: context)
                     await runtime.reply(id, encoding: content)
                 } catch {
                     await runtime.reply(id, error: Self.message(for: error))
                 }
+            }
+        case ExtensionMethod.widgetAction:
+            guard let action = try? params.decode(ExtensionWidgetActionParams.self) else {
+                return reply(id, error: "Invalid widget.action parameters.")
+            }
+            start(id, preferencesOverride: action.preferences) { runtime, context in
+                let result: ExtensionActionResult
+                do {
+                    result = try await runtime.extensionValue.performWidgetAction(
+                        action: action.actionID, item: action.itemID, widget: action.widgetID, context: context
+                    )
+                } catch {
+                    result = ExtensionActionResult(.failed(message: Self.message(for: error)))
+                }
+                await runtime.reply(id, encoding: result)
+                await runtime.refreshAllStatuses()
             }
         case ExtensionMethod.statusSubscribe:
             guard let subscribe = try? params.decode(ExtensionStatusSubscribeParams.self) else {
@@ -275,9 +291,10 @@ public actor ExtensionRuntime {
 
     private func start(
         _ id: Int,
+        preferencesOverride: [String: ExtensionValue]? = nil,
         _ work: @escaping @Sendable (ExtensionRuntime, PrismContext) async -> Void
     ) {
-        let context = makeContext(requestID: id)
+        let context = makeContext(requestID: id, preferencesOverride: preferencesOverride)
         let language = language
         requests[id] = Task {
             // Everything the request calls, however deep, sees Prism's language.
@@ -293,9 +310,13 @@ public actor ExtensionRuntime {
         canceledRequests.remove(id)
     }
 
-    private func makeContext(requestID: Int?) -> PrismContext {
-        PrismContext(
-            extensionID: extensionID, prismVersion: prismVersion, preferences: preferences,
+    private func makeContext(
+        requestID: Int?,
+        preferencesOverride: [String: ExtensionValue]? = nil
+    ) -> PrismContext {
+        let resolvedPreferences = preferencesOverride.map { Preferences($0) } ?? preferences
+        return PrismContext(
+            extensionID: extensionID, prismVersion: prismVersion, preferences: resolvedPreferences,
             dataDirectory: dataDirectory, language: language, requestID: requestID, runtime: self
         )
     }
