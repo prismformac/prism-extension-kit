@@ -69,6 +69,9 @@ public struct ExtensionGalleryEntry: Hashable, Codable, Sendable, Identifiable {
     /// The file `manifest.icon.image` names, carried in the signed index so
     /// the Gallery can draw the extension's mark before it is installed.
     public var iconImage: Data?
+    /// The file `manifest.icon.artwork` names, carried the same way, so the
+    /// Gallery draws the extension's full-color icon before it is installed.
+    public var artworkImage: Data?
 
     public var id: ExtensionID { manifest.id }
 
@@ -78,7 +81,8 @@ public struct ExtensionGalleryEntry: Hashable, Codable, Sendable, Identifiable {
         publishedAt: Date? = nil,
         sourceURL: URL? = nil,
         releaseNotes: String? = nil,
-        iconImage: Data? = nil
+        iconImage: Data? = nil,
+        artworkImage: Data? = nil
     ) {
         self.manifest = manifest
         self.package = package
@@ -86,10 +90,11 @@ public struct ExtensionGalleryEntry: Hashable, Codable, Sendable, Identifiable {
         self.sourceURL = sourceURL
         self.releaseNotes = releaseNotes
         self.iconImage = iconImage
+        self.artworkImage = artworkImage
     }
 
     private enum CodingKeys: String, CodingKey {
-        case manifest, package, publishedAt, sourceURL, releaseNotes, iconImage
+        case manifest, package, publishedAt, sourceURL, releaseNotes, iconImage, artworkImage
     }
 
     public init(from decoder: any Decoder) throws {
@@ -101,6 +106,7 @@ public struct ExtensionGalleryEntry: Hashable, Codable, Sendable, Identifiable {
         releaseNotes = try container.decodeIfPresent(String.self, forKey: .releaseNotes)
         // An icon Prism cannot read draws the symbol, as an unusable image does.
         iconImage = (try? container.decodeIfPresent(Data.self, forKey: .iconImage)) ?? nil
+        artworkImage = (try? container.decodeIfPresent(Data.self, forKey: .artworkImage)) ?? nil
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -111,6 +117,7 @@ public struct ExtensionGalleryEntry: Hashable, Codable, Sendable, Identifiable {
         try container.encodeIfPresent(sourceURL, forKey: .sourceURL)
         try container.encodeIfPresent(releaseNotes, forKey: .releaseNotes)
         try container.encodeIfPresent(iconImage, forKey: .iconImage)
+        try container.encodeIfPresent(artworkImage, forKey: .artworkImage)
     }
 }
 

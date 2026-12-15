@@ -21,7 +21,8 @@ struct ExtensionGalleryIndexTests {
                 ),
                 publishedAt: Date(timeIntervalSince1970: 1_799_999_000),
                 releaseNotes: "First release.",
-                iconImage: Data("<svg/>".utf8)
+                iconImage: Data("<svg/>".utf8),
+                artworkImage: Data("PNG".utf8)
             )],
             revoked: [ExtensionGalleryRevocation(id: "octocat.sample", versions: ["1.0.0"], reason: "Crashes.")]
         )
@@ -34,6 +35,7 @@ struct ExtensionGalleryIndexTests {
         #expect(decoded == index)
         #expect(decoded.entry(for: "octocat.sample")?.package.sha256 == "abcdef")
         #expect(decoded.entry(for: "octocat.sample")?.iconImage == Data("<svg/>".utf8))
+        #expect(decoded.entry(for: "octocat.sample")?.artworkImage == Data("PNG".utf8))
         #expect(decoded.revocation(for: "octocat.sample", version: "1.0.0")?.reason == "Crashes.")
         #expect(decoded.revocation(for: "octocat.sample", version: "1.2.0") == nil)
     }

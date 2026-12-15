@@ -107,6 +107,21 @@ struct ExtensionListTests {
         #expect(!String(decoding: plain, as: UTF8.self).contains("swatch"))
     }
 
+    @Test("an artwork icon names its file, and one Prism cannot read leaves the rest of the icon")
+    func artworkIcons() throws {
+        let icon = try decode(
+            ExtensionIcon.self, #"{"symbol":"note.text","tint":"red","app":"net.shinyfrog.bear","artwork":"icons/bear.png"}"#
+        )
+        #expect(icon.artwork == "icons/bear.png")
+        #expect(icon.app == "net.shinyfrog.bear")
+        #expect(try ExtensionWire.roundTrip(icon) == icon)
+
+        let wrongType = try decode(ExtensionIcon.self, #"{"symbol":"star","tint":"blue","artwork":7}"#)
+        #expect(wrongType == ExtensionIcon(symbol: "star", tint: "blue"))
+        let plain = try ExtensionWire.encode(ExtensionIcon(symbol: "star", tint: "blue"))
+        #expect(!String(decoding: plain, as: UTF8.self).contains("artwork"))
+    }
+
     @Test("actions reject unsafe URLs and drop unusable shortcuts")
     func actionValidation() throws {
         for url in ["javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,<b>x</b>", "no scheme"] {

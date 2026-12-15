@@ -285,17 +285,25 @@ carries that widget's `widgetID` (the Kit's
 `preferenceItems(_:widget:context:)`, which answers as
 `preferenceItems(_:context:)` unless an extension implements it).
 
-An icon is `{"symbol", "tint", "image", "app"}`: an SF Symbol on a tinted
-tile; with `image`, a path inside the extension's folder to an SVG, PDF, or
-PNG of at most 512 KB, drawn as a template in the surrounding color
-(`"icons/mark.svg"`); or, with `app`, an installed app's bundle identifier
-(`"com.apple.Notes"`), drawn as that app's own icon. `app` comes before
-`image`. A path that leaves the folder or names another kind of file, or an
-app that is not installed, falls back to the symbol. With `swatch`, an sRGB
-color as `#RRGGBB` or `#RRGGBBAA`, a row that is a color draws that color as a
-solid tile, ahead of `app` and `image` (`ExtensionIcon.swatch("#FF6363")` in
-Swift). Only the extension's own views draw swatches; root search, an older
-Prism, and a value it cannot read draw the rest of the icon instead.
+An icon is `{"symbol", "tint", "image", "artwork", "app"}`: an SF Symbol on a
+tinted tile; with `image`, a path inside the extension's folder to an SVG,
+PDF, or PNG of at most 512 KB, drawn as a template in the surrounding color
+(`"icons/mark.svg"`); with `artwork`, a path of the same kind to a full-color
+picture drawn as it is, the way an app icon is (`"icons/bear.png"`); or, with
+`app`, an installed app's bundle identifier (`"com.apple.Notes"`), drawn as
+that app's own icon. `artwork` comes first, then `app`, then `image`.
+Artwork travels in the package and the Gallery's index, so an extension for an
+app draws that app's icon whether or not it is installed: prefer it to `app`,
+and keep `app` beside it only for Prism versions that predate `artwork`. Draw
+it on an app icon's canvas, as macOS app icons are (the rounded shape about
+824 of 1024 points, centered, with room for its shadow), as a 512 × 512 PNG or
+a vector file. A path that leaves the folder or names another kind of file, or
+an app that is not installed, falls back to the rest of the icon, then the
+symbol. With `swatch`, an sRGB color as `#RRGGBB` or `#RRGGBBAA`, a row that
+is a color draws that color as a solid tile, ahead of `artwork`, `app`, and
+`image` (`ExtensionIcon.swatch("#FF6363")` in Swift). Only the extension's own
+views draw swatches; root search, an older Prism, and a value it cannot read
+draw the rest of the icon instead.
 
 `"style"` chooses how the symbol or image is drawn. `"tile"` puts it on the
 tinted tile, as the launcher's command icons, so a brand mark can be the

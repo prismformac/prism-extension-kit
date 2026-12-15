@@ -38,8 +38,8 @@ public struct ExtensionID: RawRepresentable, Hashable, Comparable, Codable, Send
     }
 }
 
-/// A tiled SF Symbol, matching the launcher's command icons, an installed
-/// app's icon, or a color swatch.
+/// A tiled SF Symbol, matching the launcher's command icons, a full-color
+/// artwork image, an installed app's icon, or a color swatch.
 public struct ExtensionIcon: Hashable, Codable, Sendable {
     /// How the symbol or image is drawn.
     public enum Style: String, Hashable, Codable, Sendable {
@@ -62,23 +62,31 @@ public struct ExtensionIcon: Hashable, Codable, Sendable {
     /// own icon, in color, for an extension that works with the app. Ahead of
     /// `image`; the symbol tile stands in when the app is not installed.
     public let app: String?
+    /// A full-color image drawn as it is, the way an app's icon is: a path
+    /// inside the extension's folder to an SVG, PDF, or PNG of at most 512 KB,
+    /// on an app icon's canvas (the visible shape about 824/1024 of it, as
+    /// macOS app icons are). It travels with the extension, so it draws whether
+    /// or not the app it stands for is installed. Ahead of `app` and `image`;
+    /// an older Prism, or a file Prism cannot use, draws the rest of the icon.
+    public let artwork: String?
     /// Nil draws a symbol on a tile and an image alone in the surrounding
     /// color, as before styles existed.
     public let style: Style?
     /// An sRGB color as `#RRGGBB` or `#RRGGBBAA`, drawn as a solid tile for
-    /// rows that are colors, ahead of `app` and `image`. Only the extension's
-    /// own views draw it; elsewhere, on an older Prism, or for a value Prism
-    /// cannot read, the rest of the icon stands in.
+    /// rows that are colors, ahead of `artwork`, `app`, and `image`. Only the
+    /// extension's own views draw it; elsewhere, on an older Prism, or for a
+    /// value Prism cannot read, the rest of the icon stands in.
     public let swatch: String?
 
     public init(
         symbol: String, tint: String, image: String? = nil, app: String? = nil, style: Style? = nil,
-        swatch: String? = nil
+        swatch: String? = nil, artwork: String? = nil
     ) {
         self.symbol = symbol
         self.tint = tint
         self.image = image
         self.app = app
+        self.artwork = artwork
         self.style = style
         self.swatch = swatch
     }
@@ -102,7 +110,7 @@ public struct ExtensionIcon: Hashable, Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case symbol, tint, image, app, style, swatch
+        case symbol, tint, image, app, style, swatch, artwork
     }
 
     public init(from decoder: any Decoder) throws {
@@ -111,6 +119,8 @@ public struct ExtensionIcon: Hashable, Codable, Sendable {
         tint = try container.decode(String.self, forKey: .tint)
         image = try container.decodeIfPresent(String.self, forKey: .image)
         app = try container.decodeIfPresent(String.self, forKey: .app)
+        // Artwork Prism cannot read draws the rest of the icon.
+        artwork = (try? container.decodeIfPresent(String.self, forKey: .artwork)) ?? nil
         // A style from a newer protocol draws the default way.
         style = try? container.decodeIfPresent(Style.self, forKey: .style)
         // A swatch Prism cannot read draws the rest of the icon, not a failed list.
